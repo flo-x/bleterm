@@ -47,11 +47,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft --title "BLEterm $TAG" --notes "Unsigned builds. macOS: right-click the app and choose Open the first time. Windows: SmartScreen may ask for confirmation."
+          repo="${{ github.repository }}"
+          # A draft has no tag page, so an existing one is found in the list of releases.
+          id=$(gh api "repos/$repo/releases" --paginate --jq ".[] | select(.tag_name==\"$TAG\") | .id" | head -n 1)
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$repo/releases" -f tag_name="$TAG" -f name="BLEterm $TAG" -F draft=true \
+              -f body="Unsigned builds. macOS: right-click the app and choose Open the first time. Windows: SmartScreen may ask for confirmation." \
+              --jq .id)
           fi
-          # A draft has no tag page yet, so it is found in the list of releases.
-          id=$(gh api "repos/${{ github.repository }}/releases" --paginate --jq "map(select(.tag_name==\"$TAG\"))[0].id" | head -n 1)
+          if [ -z "$id" ]; then echo "No release id"; exit 1; fi
           echo "release_id=$id" >> "$GITHUB_OUTPUT"
 
   build:
