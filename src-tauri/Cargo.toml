@@ -1,0 +1,23 @@
+[package]
+name = "bleterm"
+version.workspace = true
+description = "Terminal-style desktop client for DashIO devices over BLE"
+authors = ["flo-x"]
+edition.workspace = true
+
+[lib]
+# The `_lib` suffix avoids a lib/bin name clash on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "bleterm_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+bleterm-ble = { path = "../crates/ble" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-fs = "2"
+tauri-plugin-persisted-scope = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

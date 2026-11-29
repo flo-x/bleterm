@@ -1,0 +1,124 @@
+# Builds the desktop app and the server for macOS (Apple Silicon), Windows and Linux when a tag
+# `v*` is pushed, and attaches everything to a DRAFT GitHub release to review and publish by hand.
+# Nothing is code-signed (see docs/DECISIONS.md D-056). Release: `git tag v0.1.0 && git push origin v0.1.0`.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # a trial run from the Actions tab: tests and builds, but needs a tag to publish
+    inputs:
+      tag:
+        description: "Tag of the draft release to create or update (for example v0.1.0-test)"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:web
+      - run: cargo test -p bleterm-ble -p bleterm-server
+
+  draft-release:
+    needs: test
+    runs-on: ubuntu-22.04
+    outputs:
+      release_id: ${{ steps.create.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --title "BLEterm $TAG" --notes "Unsigned builds. macOS: right-click the app and choose Open the first time. Windows: SmartScreen may ask for confirmation."
+          fi
+          # A draft has no tag page yet, so it is found in the list of releases.
+          id=$(gh api "repos/${{ github.repository }}/releases" --paginate --jq "map(select(.tag_name==\"$TAG\"))[0].id" | head -n 1)
+          echo "release_id=$id" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: draft-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest # Apple Silicon
+            target: aarch64-apple-darwin
+            name: macos-arm64
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            name: windows-x64
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            name: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - name: System libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libdbus-1-dev pkg-config
+      - run: npm ci
+
+      # The desktop app: .dmg (macOS), .msi and .exe (Windows), .deb, .rpm and .AppImage (Linux).
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          releaseId: ${{ needs.draft-release.outputs.release_id }}
+          args: --target ${{ matrix.target }}
+
+      # The server with the web UI next to it, run from the folder that holds `dist-web`.
+      - run: npm run build:web
+      - run: cargo build --release -p bleterm-server --target ${{ matrix.target }}
+      - name: Package the server (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          dir="bleterm-server-${TAG}-${{ matrix.name }}"
+          mkdir "$dir"
+          cp "target/${{ matrix.target }}/release/bleterm-server" "$dir/"
+          cp -R dist-web "$dir/dist-web"
+          tar -czf "$dir.tar.gz" "$dir"
+          echo "ASSET=$dir.tar.gz" >> "$GITHUB_ENV"
+      - name: Package the server (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "bleterm-server-$env:TAG-${{ matrix.name }}"
+          New-Item -ItemType Directory $dir | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/bleterm-server.exe" $dir
+          Copy-Item -Recurse dist-web "$dir/dist-web"
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+          "ASSET=$dir.zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Attach the server to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$ASSET" --clobber

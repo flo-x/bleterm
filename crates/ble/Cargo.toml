@@ -1,0 +1,12 @@
+[package]
+name = "bleterm-ble"
+version.workspace = true
+edition.workspace = true
+description = "BLE bridge for DashIO devices, shared by the desktop app and bleterm-server"
+
+[dependencies]
+btleplug = "0.13.5"
+futures = "0.3.34"
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1.54.1", features = ["time", "sync", "macros", "rt"] }
+uuid = "1.29.2"
