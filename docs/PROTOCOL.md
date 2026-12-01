@@ -60,7 +60,7 @@ sequenceDiagram
 
 Server → client, on admission (see above):
 
-    {"event":"hello","data":{"protocol":1,"server":"bleterm-server 0.1.0"}}
+    {"event":"hello","data":{"protocol":1,"server":"bleterm-server 1.0.0"}}
 
 The client closes the socket if `protocol` differs from its own, and gives up if neither
 `hello` nor `busy` arrives within 5 s.

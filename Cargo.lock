@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "bleterm"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "bleterm-ble",
  "serde",
@@ -271,7 +271,7 @@ dependencies = [
 
 [[package]]
 name = "bleterm-ble"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "btleplug",
  "futures",
@@ -282,7 +282,7 @@ dependencies = [
 
 [[package]]
 name = "bleterm-server"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "axum",
  "base64 0.22.1",
