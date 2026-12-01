@@ -1,7 +1,8 @@
 # bleterm
 
-Terminal-style desktop client for [DashIO](https://dashio.io) devices over Bluetooth Low
-Energy, for macOS, Windows and Linux. Built with Tauri 2, Vue 3 and TypeScript.
+A terminal-style client for ESP32 devices implemented on top of the [DashIO](https://dashio.io) protocol over Bluetooth Low Energy. It runs as a desktop app (Tauri 2, Vue 3 and TypeScript) for macOS, Windows and Linux, and as a web app: the same UI in a browser, with a small server (`bleterm-server`) that owns the Bluetooth adapter.
+
+The application sends commands to the device and shows the output, uploads files, firmware, and DashIO dashboard layouts.
 
 - Design: [docs/DESIGN.md](docs/DESIGN.md)
 - Decision log: [docs/DECISIONS.md](docs/DECISIONS.md)
@@ -36,8 +37,7 @@ the same systems. The builds are not signed (D-056).
 The Upload tab sends a file to the device: "Choose file…" opens the system's file dialog, the
 target name can be edited, "Send" starts, and the list below keeps every upload with its size
 and status, each with an Actions menu whose "Send again" item reads the file afresh from disk (a changed file
-is sent as it is now; a removed one is reported and nothing starts). The "Compress (tamp)" box (on by default, shared with the Firmware tab) compresses the file before sending; the start message then says `T<window>-<uncompressed size>` instead of `U` (D-054). Details, the timing constants and what to check on each OS and on a real device:
-[docs/FILETRANSFER.md](docs/FILETRANSFER.md).
+is sent as it is now; a removed one is reported and nothing starts). The "Compress (tamp)" box (on by default, shared with the Firmware tab) compresses the file before sending; the start message then says `T<window>-<uncompressed size>` instead of `U` (D-054). Details: the screens and what to check on each OS in [docs/UPLOAD_UI.md](docs/UPLOAD_UI.md), the device protocol, the timing constants and what to check on a real device in [docs/FILETRANSFER.md](docs/FILETRANSFER.md).
 
 The **Firmware** tab uploads a new firmware image: the same form without the target name, which is fixed
 to `:OTA` (the name that makes the device install the file as firmware), and the file dialog only offers `*.bin`

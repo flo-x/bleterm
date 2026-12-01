@@ -1,6 +1,7 @@
 # bleterm — Design
 
-Status: **terminal UI (macOS first)** · Last updated: 2026-11-13
+Status: terminal, file upload (Upload, Firmware and Layout tabs) and web build done; releases are built on GitHub (D-056).
+What is still open is in sections 8 and 9.
 
 bleterm is a desktop application for macOS, Windows and Linux that talks to a single
 [DashIO](https://dashio.io) device over Bluetooth Low Energy (BLE) and presents a
@@ -52,7 +53,7 @@ The device exposes five controls used for the command line:
 | `CMDRUN` | Button (`BTTN`) | app → device | Execute the selected command with the argument |
 | `CMDRES` | Event log (`LOG`) | device → app | Output lines, each with a colour (`CMDEVT` is accepted too) |
 | `CMDLN` | Text box (`TEXT`) | app → device | Whole command line, when the firmware supports it (see below) |
-| `FW_CAP` | Text box (`TEXT`) | device → app | Firmware capabilities as JSON, e.g. `{"fw_ver": "1.0.0", "hasSetLayout":1}` |
+| `FW_CAP` | Text box (`TEXT`) | device → app | Firmware capabilities as JSON, e.g. `{"fw_ver": "1.0.0", "hasSetLayout":1, "fileCompression":["U","T10"]}` |
 
 **Firmware capabilities.** The app keeps the last `FW_CAP` value of the current
 connection as `firmwareCapabilities` (all keys, with `fw_ver`, `hasSetLayout` and `fileCompression`
@@ -61,6 +62,8 @@ interpreted) and forgets it on every new connection. Behaviour that depends on i
 - `fw_ver` not null: a command is sent as a single message,
   the text control `CMDLN`: `\t<Device_ID>\tTEXT\tCMDLN\t<service> <command>[ <argument>]\n`, instead of the
   four-message sequence below. Validation and the argument rules are the same.
+- `fileCompression` (an array of `CMDSFS` compression values, `U` and `T<window>`): decides whether the upload
+  screens offer compression, send plain files only, or refuse to send (D-055). Not reported: plain only.
 
 Executing `wifi scan --all` without `CMDLN` support:
 
@@ -208,8 +211,8 @@ flowchart TB
     the per-service command lists, and implements the learn-all sequence.
   - `session/session.ts` is the connection state machine (`idle`, `connecting`,
     `learning`, `ready`, `reconnecting`): handshake, learning, command execution,
-    automatic reconnection. It emits `state`, `output`, `notice`, `traffic` and `device`
-    events. Device operations run one at a time through a queue.
+    automatic reconnection. It emits `state`, `output`, `notice`, `traffic`, `device`, `text` (device
+    `TEXT` messages it does not interpret) and `capabilities` events. Device operations run one at a time through a queue.
   - `cli/parser.ts` parses input lines and computes tab completions; `cli/controller.ts`
     implements the `/` commands and turns session events into terminal lines. The UI
     only provides a `TerminalHost` (`print`, `clear`, `quit`).
@@ -217,7 +220,7 @@ flowchart TB
     and `SimulatedTransport`, an in-memory DashIO device that behaves like the Arduino
     firmware (command lists only on selection change, MTU-sized notification chunks,
     out-of-range simulation).
-- **UI** (`src/ui/`) is Vue 3. `TerminalView.vue` creates the session and controller,
+- **UI** (`src/ui/`) is Vue 3. `MainView.vue` owns the session and the tabs; `TerminalView.vue` creates the controller,
   implements `TerminalHost`, and renders the output pane, the prompt (which shows the
   device name and state) and a status header. `mode.ts` picks the transport: Bluetooth
   inside Tauri, the simulator in a plain browser, or whatever `?mode=` /
@@ -228,12 +231,15 @@ flowchart TB
 
 A second tab sends a file to the device with the device's file-receive protocol (messages
 `CMDSFQ`, `CMDSFS`, `CMDSFB`, `CMDSFA`); the device asks for blocks and the app answers, with
-active recovery from lost messages. The session is shared between the Terminal and Upload tabs
-(`MainView`). Protocol, behaviour, the timing constants and the manual checks are in
-[FILETRANSFER.md](FILETRANSFER.md); decisions D-033, D-034 and D-038. A Firmware tab sends a `*.bin` image under the fixed name `:OTA` (D-046). A Layout tab sends typed
-text as `/DashLayout_<version>.txt` through the same uploader (D-041). Each past upload has an
-Actions menu whose "Send again" item re-reads the file from disk (desktop: Tauri dialog and fs plugins by path;
-Chrome: File System Access handles in IndexedDB).
+active recovery from lost messages, optionally compressed with tamp (D-054). The session is shared by all tabs
+(`MainView`), and one uploader serves the Upload tab, the Firmware tab (a `*.bin` image under the fixed name
+`:OTA`, D-046) and the Layout tab (typed text as `/DashLayout_<version>.txt`, D-041).
+
+- Device protocol, recovery behaviour, timing constants and the checks on a real device:
+  [FILETRANSFER.md](FILETRANSFER.md).
+- The screens, "Send again", file access per build and the manual checks per OS:
+  [UPLOAD_UI.md](UPLOAD_UI.md).
+- Why: D-033 to D-055 in [DECISIONS.md](DECISIONS.md).
 
 ### Web build (server-side Bluetooth)
 
@@ -260,8 +266,10 @@ flowchart LR
 ### Repository layout
 
 ```
-docs/                 DESIGN.md (this file), DECISIONS.md, PROTOCOL.md (web wire protocol),
-                      FILETRANSFER.md (file upload protocol, constants, manual checks)
+docs/                 DESIGN.md (this file), DECISIONS.md (index and reasons), PROTOCOL.md (web wire
+                      protocol), FILETRANSFER.md (file upload protocol, constants, hardware checks),
+                      UPLOAD_UI.md (upload, firmware and layout screens, manual checks)
+.github/workflows/    release.yml (draft release with installers and server, D-056)
 src/                  Vue front end
   platform/           per-target pieces: Host, transport factory, file sources (webFiles, desktopFiles,
                       handleStore), desktop.ts (Tauri only)
@@ -299,8 +307,9 @@ btleplug reports that plus the 3-byte ATT header. Writes are split at MTU − 3 
 least 20). The device's notifications are sized by the device; `/info` shows the largest
 one received.
 
-Signing and notarisation (macOS) and code signing (Windows) are planned but not yet
-configured; the Tauri bundler supports both.
+Releases are built by GitHub Actions for macOS (Apple Silicon), Windows and Linux (D-056). They are **not
+signed** yet (no notarisation on macOS, no code signing on Windows); the Tauri bundler supports both. No Intel Mac
+build.
 
 ## 8. Build plan
 
@@ -312,13 +321,14 @@ configured; the Tauri bundler supports both.
    history and tab completion, colour rendering, simulator mode. Pending: a session with
    the real device.
 4. Persistence: last device and startup proposal — done (browser storage, D-030). `/log` was dropped.
-5. Packaging for the three platforms; signing later.
+5. Packaging for macOS (Apple Silicon), Windows and Linux — done by the release workflow (D-056). Pending: signing, an Intel Mac build.
 6. Web build: build targets, WebSocket transport and `bleterm-server` with single-owner
    takeover — done (unit tests, in-process server tests; not yet run on Linux hardware).
    HTTP Basic authentication (D-029) and an Apache TLS recipe (README) — done. Later:
    systemd unit, headless pairing on Linux.
-7. File upload tab — done (unit tests, simulated device with message loss, browser check in
-   simulator mode). To check on hardware: see the end of FILETRANSFER.md.
+7. File upload (Upload, Firmware and Layout tabs, compression) — done (unit tests, simulated device with message
+   loss, browser check in simulator mode). To check on hardware: see the end of FILETRANSFER.md and the manual
+   checks in UPLOAD_UI.md.
 
 ## 9. Open items
 

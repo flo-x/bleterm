@@ -4,10 +4,106 @@ Low-level decisions made during the build, newest last. Each entry records the c
 the decision and its consequences, so it is clear later why the code looks the way it
 does. High-level design lives in [DESIGN.md](DESIGN.md).
 
-Status values: **accepted**, **provisional** (to be confirmed by testing), **superseded**.
+Status values: **accepted**, **provisional** (to be confirmed by testing), **superseded** (written as
+"superseded by D-xxx", or "partly superseded by D-xxx" when only a part was replaced), **merged** into another entry.
+The specifications themselves are in [FILETRANSFER.md](FILETRANSFER.md), [UPLOAD_UI.md](UPLOAD_UI.md),
+[PROTOCOL.md](PROTOCOL.md) and [DESIGN.md](DESIGN.md); an entry here keeps the reason.
 
 ---
 
+## Index by theme
+
+The entries below are in the order they were written; numbers never change.
+
+**Foundations and the BLE link**
+
+| | Decision | Status |
+|---|---|---|
+| [D-001](#d-001) | Tauri 2 with a Vue 3 + TypeScript front end | accepted |
+| [D-002](#d-002) | Rust layer is a byte pipe; protocol logic is in TypeScript | accepted |
+| [D-003](#d-003) | DashIO service and characteristic UUIDs are built in | accepted |
+| [D-004](#d-004) | Scan without a service filter, match by name or service | accepted |
+| [D-005](#d-005) | Writes use write-without-response, chunked and paced by the app | accepted (updated 2026-11-13 after measurement) |
+| [D-006](#d-006) | UTF-8 decoding happens after line reassembly | accepted |
+| [D-007](#d-007) | Field sanitising replaces `\t`, `\r` and `\n` with spaces | accepted |
+| [D-008](#d-008) | Event log: both short and long formats are decoded | accepted |
+| [D-009](#d-009) | The test bench lives in the real repository | accepted |
+| [D-010](#d-010) | macOS Bluetooth permission via `src-tauri/Info.plist` | accepted |
+
+**Session, command line and terminal**
+
+| | Decision | Status |
+|---|---|---|
+| [D-011](#d-011) | Learning command lists: every step is a real selection change | accepted (confirmed on device) |
+| [D-012](#d-012) | Session generations guard against acting on the wrong link | accepted |
+| [D-013](#d-013) | Handshake and reconnection timing | accepted |
+| [D-014](#d-014) | Input syntax and app commands | accepted |
+| [D-015](#d-015) | Simulated device in the core | accepted |
+| [D-016](#d-016) | Choosing the transport at startup | accepted |
+| [D-017](#d-017) | Colour rendering | accepted |
+| [D-018](#d-018) | Terminal behaviour | accepted |
+| [D-019](#d-019) | Output control is `CMDRES` | accepted |
+| [D-020](#d-020) | `/info` and connection statistics | accepted |
+| [D-021](#d-021) | Pauses between the command messages | accepted |
+| [D-022](#d-022) | Firmware capabilities and `CMDLN` | accepted |
+| [D-023](#d-023) | `/send`: custom messages from space-separated input | accepted; partly superseded by D-036 (no field-count checks) |
+| [D-024](#d-024) | Automatic scans | accepted |
+| [D-030](#d-030) | Last device in browser storage; `/log` dropped | accepted |
+| [D-031](#d-031) | Input history saved in browser storage, 2000 lines | accepted |
+| [D-032](#d-032) | `/history list` and `/history clear` | accepted |
+| [D-036](#d-036) | `/send` no longer checks the number of fields | accepted |
+| [D-039](#d-039) | `/raw` is remembered, and Enter connects to the last device | accepted |
+
+**Web build and server**
+
+| | Decision | Status |
+|---|---|---|
+| [D-025](#d-025) | Web build: one codebase, a build target, and a server-side Bluetooth bridge | accepted |
+| [D-026](#d-026) | Wire protocol of the web build | accepted |
+| [D-027](#d-027) | One client owns the device; takeover needs confirmation | accepted |
+| [D-028](#d-028) | Cargo workspace with a shared BLE crate; the server | accepted |
+| [D-029](#d-029) | HTTP Basic authentication in the server | accepted |
+
+**File transfer: protocol and uploader**
+
+| | Decision | Status |
+|---|---|---|
+| [D-033](#d-033) | File upload over the device's receive protocol | accepted |
+| [D-035](#d-035) | `/raw on` and file transfers | accepted |
+| [D-037](#d-037) | The status query `CMDSFQ` has no argument | accepted |
+| [D-048](#d-048) | A write that never finishes must not block the queue | accepted |
+| [D-049](#d-049) | Always answer a block request; abort on a loop or on 30 s of silence | accepted |
+| [D-050](#d-050) | Slow writes are reported on screen | accepted |
+| [D-051](#d-051) | Local btleplug patch for write-without-response stalls on macOS | accepted |
+| [D-052](#d-052) | Stale messages are withdrawn from the write queue | accepted |
+| [D-053](#d-053) | Resent bytes, speed, time remaining, and the time and speed of past uploads | accepted |
+| [D-054](#d-054) | Compression of uploads with tamp | accepted |
+| [D-055](#d-055) | The `fileCompression` capability decides what uploads offer | accepted |
+
+**Upload screens, layout and firmware**
+
+| | Decision | Status |
+|---|---|---|
+| [D-034](#d-034) | Tabs, one shared session, and the browser's file picker | accepted; partly superseded by D-038 (the file picker) |
+| [D-038](#d-038) | Real file access, and "Send again" for past uploads | accepted |
+| [D-040](#d-040) | "Send again" is an item of an Actions menu | accepted |
+| [D-041](#d-041) | The Layout tab reuses the uploader | accepted |
+| [D-042](#d-042) | A reminder to run `dashio layout <version>` after a layout upload | accepted |
+| [D-043](#d-043) | The layout version is a non-negative integer, converted when it is used | accepted (merges the former D-043 and D-044) |
+| [D-044](#d-044) | The layout version is converted to an integer | merged into D-043 |
+| [D-045](#d-045) | The layout is cleaned and checked as base-64 before it is sent | accepted |
+| [D-046](#d-046) | Firmware upload is a tab of its own, sending as `:OTA` | accepted |
+| [D-047](#d-047) | The firmware image is checked as an ESP32 application image, and a bad one blocks Send | accepted |
+
+**Release**
+
+| | Decision | Status |
+|---|---|---|
+| [D-056](#d-056) | Release builds on GitHub Actions, unsigned | accepted |
+
+---
+
+<a id="d-001"></a>
 ### D-001 · Tauri 2 with a Vue 3 + TypeScript front end
 2026-11-09 · accepted
 
@@ -19,6 +115,7 @@ WinRT and BlueZ.
 Consequences: ~10 MB bundles, small amount of Rust. Switching to Electron later would
 only require reimplementing the `Transport` interface.
 
+<a id="d-002"></a>
 ### D-002 · Rust layer is a byte pipe; protocol logic is in TypeScript
 2026-11-09 · accepted
 
@@ -27,6 +124,7 @@ device, data and disconnect events. Message framing, parsing and the session sta
 machine live in `src/core` and are unit-tested with Vitest.
 Consequences: most code stays in the preferred language and is testable without hardware.
 
+<a id="d-003"></a>
 ### D-003 · DashIO service and characteristic UUIDs are built in
 2026-11-09 · accepted
 
@@ -36,6 +134,7 @@ Context: the DashIO Arduino library (ESP32, Nano 33 BLE, SAMD/NINA) uses service
 Decision: the bridge looks for that service; it prefers that characteristic but accepts
 any notify / write characteristic in the service (the spec allows separate ones).
 
+<a id="d-004"></a>
 ### D-004 · Scan without a service filter, match by name or service
 2026-11-09 · accepted
 
@@ -43,6 +142,7 @@ Context: some DashIO boards (e.g. Bluno, Bluefruit) may not advertise the servic
 Decision: scan unfiltered; report devices whose name starts with `DashIO` or that
 advertise the DashIO service.
 
+<a id="d-005"></a>
 ### D-005 · Writes use write-without-response, chunked and paced by the app
 2026-11-09 · accepted (updated 2026-11-13 after measurement)
 
@@ -60,6 +160,7 @@ Final values: chunk size is always taken from the MTU negotiated on each connect
 (other devices may differ); default delay `DEFAULT_CHUNK_DELAY_MS` = 10 ms, a margin over
 the measured 2 ms that costs ~40 ms for a maximum-size argument (5 chunks).
 
+<a id="d-006"></a>
 ### D-006 · UTF-8 decoding happens after line reassembly
 2026-11-09 · accepted
 
@@ -69,6 +170,7 @@ Decision: `LineFramer` buffers raw bytes and decodes each complete line with a
 non-fatal `TextDecoder` (invalid bytes become U+FFFD). A partial line above 64 KiB is
 dropped and reported.
 
+<a id="d-007"></a>
 ### D-007 · Field sanitising replaces `\t`, `\r` and `\n` with spaces
 2026-11-09 · accepted
 
@@ -76,6 +178,7 @@ Decision: every outgoing field is sanitised; the 1024-byte argument limit is che
 the UTF-8 encoding of the sanitised value. `\r` is treated like `\n` because it would
 otherwise reach the device as a stray control character.
 
+<a id="d-008"></a>
 ### D-008 · Event log: both short and long formats are decoded
 2026-11-09 · accepted
 
@@ -83,6 +186,7 @@ Decision: `LOG` messages whose third data field starts with `{` are treated as t
 format (dashboard ID followed by JSON events with `color` and `lines`); otherwise the
 short format (time, colour, lines...). Timestamps are ignored.
 
+<a id="d-009"></a>
 ### D-009 · The test bench lives in the real repository
 2026-11-09 · accepted
 
@@ -90,6 +194,7 @@ Decision: instead of a separate throwaway project, the test build is the real Ta
 with a temporary UI (`src/spike/BleTestBench.vue`). The Rust bridge and the protocol
 core are kept; only the test bench UI is replaced later.
 
+<a id="d-010"></a>
 ### D-010 · macOS Bluetooth permission via `src-tauri/Info.plist`
 2026-11-09 · accepted
 
@@ -97,6 +202,7 @@ Decision: `NSBluetoothAlwaysUsageDescription` is declared in `src-tauri/Info.pli
 which the Tauri bundler merges into the app bundle. Testing on macOS uses the bundled
 `.app` so the permission prompt is attributed to bleterm rather than to the terminal.
 
+<a id="d-011"></a>
 ### D-011 · Learning command lists: every step is a real selection change
 2026-11-13 · accepted (confirmed on device)
 
@@ -118,6 +224,7 @@ simulated device that only replies to changes):
 - selecting a service only sends `SLCTR CMDSVC` when it differs from the device's current
   selection, except when running a command, where all four messages are always sent.
 
+<a id="d-012"></a>
 ### D-012 · Session generations guard against acting on the wrong link
 2026-11-13 · accepted
 
@@ -130,6 +237,7 @@ checks it, so stale operations fail instead of writing to a newer link. Reconnec
 are cancelled the same way with their own token. All device operations (run, refresh) go
 through a single queue, so their messages never interleave.
 
+<a id="d-013"></a>
 ### D-013 · Handshake and reconnection timing
 2026-11-13 · accepted
 
@@ -143,6 +251,7 @@ different `Device_ID` is rejected. Only a connection that reached `ready` is rec
 automatically; a failed first connection just returns to idle. All values are
 `SessionOptions` and can be changed.
 
+<a id="d-014"></a>
 ### D-014 · Input syntax and app commands
 2026-11-13 · accepted
 
@@ -154,6 +263,7 @@ devices in discovery order; `/connect` without a number connects to the only dev
 Validation (unknown service, unknown command, argument size) happens before anything is
 sent. `/log` was planned here and later dropped (D-030).
 
+<a id="d-015"></a>
 ### D-015 · Simulated device in the core
 2026-11-13 · accepted
 
@@ -164,6 +274,7 @@ for link loss, and an `ignore` list of message types to simulate silent firmware
 pairing that never completes. It backs the session and controller tests and will provide a
 simulator mode for UI development.
 
+<a id="d-016"></a>
 ### D-016 · Choosing the transport at startup
 2026-11-13 · accepted
 
@@ -173,6 +284,7 @@ open `http://localhost:1420`) it uses the simulator, since there is no Bluetooth
 `mode=bench` opens the BLE test bench, which is kept for low-level checks. The terminal
 shows a "simulator" badge so the two modes cannot be confused.
 
+<a id="d-017"></a>
 ### D-017 · Colour rendering
 2026-11-13 · accepted
 
@@ -182,6 +294,7 @@ case-insensitively against a small palette of shades chosen for the dark backgro
 passed through. `black`, the DashIO default, and unknown values use the default text
 colour, since black text would be invisible.
 
+<a id="d-018"></a>
 ### D-018 · Terminal behaviour
 2026-11-13 · accepted
 
@@ -194,6 +307,7 @@ interrupted. Clicking the output focuses the prompt unless text is being selecte
 `/quit` closes the window (`core:window:allow-close` capability); in a browser it prints
 a hint instead.
 
+<a id="d-019"></a>
 ### D-019 · Output control is `CMDRES`
 2026-11-13 · accepted
 
@@ -205,6 +319,7 @@ Decision: print lines from `CMDRES` and also accept `CMDEVT`, which costs nothin
 the empty field produced by a trailing tab; keep leading spaces in lines, since the
 firmware uses them for indentation.
 
+<a id="d-020"></a>
 ### D-020 · `/info` and connection statistics
 2026-11-14 · accepted
 
@@ -216,6 +331,7 @@ write type, characteristic UUIDs and properties), the RSSI from the scan, and th
 reply. The largest notification is the practical way to see what packet size the device
 really uses, since only the write direction's MTU is visible to the app.
 
+<a id="d-021"></a>
 ### D-021 · Pauses between the command messages
 2026-11-14 · accepted
 
@@ -225,6 +341,7 @@ message before the next). When `CMDSVC` changes the service, the first pause sta
 the device's command list arrives. The values are `SessionOptions` (`commandGapMs`,
 `runGapMs`), separate from the pause between chunks of one message (D-005).
 
+<a id="d-022"></a>
 ### D-022 · Firmware capabilities and `CMDLN`
 2026-11-18 · accepted
 
@@ -239,18 +356,9 @@ present, a command is sent as `\t<Device_ID>\tTEXT\tCMDLN\t<service> <command>[ 
 with spaces). The command-list learning is kept for validation and tab completion, and
 the D-021 pauses do not apply to the single message.
 
-### D-024 · Automatic scans
-2026-11-19 · accepted
-
-Decision: the terminal controller starts the same 10 s scan as `/scan` at startup, after
-`/disconnect`, and when an automatic reconnection gives up (the transition from
-`reconnecting` to `idle` not caused by `/disconnect`; it runs after the "Could not
-reconnect" notice so the messages stay in order). Scan failures, such as Bluetooth being
-off, are printed as errors rather than thrown. Not done after a failed first connection,
-which was not requested and leaves the scan list in view.
-
+<a id="d-023"></a>
 ### D-023 · `/send`: custom messages from space-separated input
-2026-11-18 · accepted; the field-count checks were removed by D-036
+2026-11-18 · accepted; partly superseded by D-036 (no field-count checks)
 
 Decision: `/send <TYPE> [controlId] [data...]` builds one DashIO message. Tabs are the
 protocol's delimiter and are forbidden inside fields, so the user types spaces and the
@@ -263,6 +371,18 @@ are allowed (requested), but a connection is required. Size limit 1100 bytes, a 
 above the 1024-byte argument limit. The message is queued with other device operations
 and sent with the usual chunk pacing; `/raw on` shows it.
 
+<a id="d-024"></a>
+### D-024 · Automatic scans
+2026-11-19 · accepted
+
+Decision: the terminal controller starts the same 10 s scan as `/scan` at startup, after
+`/disconnect`, and when an automatic reconnection gives up (the transition from
+`reconnecting` to `idle` not caused by `/disconnect`; it runs after the "Could not
+reconnect" notice so the messages stay in order). Scan failures, such as Bluetooth being
+off, are printed as errors rather than thrown. Not done after a failed first connection,
+which was not requested and leaves the scan list in view.
+
+<a id="d-025"></a>
 ### D-025 · Web build: one codebase, a build target, and a server-side Bluetooth bridge
 2026-11-19 · accepted
 
@@ -283,6 +403,7 @@ Consequences: the session lives in the browser tab, so closing the tab drops the
 (the server does the same when the socket closes). One client owns the device at a time,
 enforced by the server (D-027). Persistence of the last device is in D-030.
 
+<a id="d-026"></a>
 ### D-026 · Wire protocol of the web build
 2026-11-19 · accepted
 
@@ -297,6 +418,7 @@ closes on a mismatch. A lost socket fails
 the calls in flight and counts as a dropped link, like a BLE drop; the next call opens a
 new socket. The shape mirrors the Tauri commands, so the server can wrap the same BLE code.
 
+<a id="d-027"></a>
 ### D-027 · One client owns the device; takeover needs confirmation
 2026-11-19 · accepted
 
@@ -319,6 +441,7 @@ confirm wins, possibly over a client other than the one named in its question; a
 a single-user tool. Ownership logic is in `crates/server/src/hub.rs`, tested end to end in
 `crates/server/tests/ownership.rs`.
 
+<a id="d-028"></a>
 ### D-028 · Cargo workspace with a shared BLE crate; the server
 2026-11-19 · accepted
 
@@ -337,6 +460,7 @@ when bound beyond localhost.
 Consequences: on Linux, building needs `libdbus-1-dev` and `pkg-config` (btleplug's BlueZ
 backend). Not yet tried on Linux hardware.
 
+<a id="d-029"></a>
 ### D-029 · HTTP Basic authentication in the server
 2026-11-19 · accepted
 
@@ -359,6 +483,7 @@ takeover question names the client's address only). A cross-origin development p
 (`dev:web` with `?server=`) is not covered; develop against a local server without
 authentication. The Apache recipe is in the README and has not been run against Apache here.
 
+<a id="d-030"></a>
 ### D-030 · Last device in browser storage; `/log` dropped
 2026-11-25 · accepted
 
@@ -380,6 +505,7 @@ starts without a proposal; a different server never finds the remembered identif
 addresses on Linux are stable, so the same server does). The input history is kept as
 well (D-031). Code: `src/core/persist/lastDevice.ts`, `TerminalController.startup()`.
 
+<a id="d-031"></a>
 ### D-031 · Input history saved in browser storage, 2000 lines
 2026-11-25 · accepted
 
@@ -398,6 +524,7 @@ data is cleared; there is no command to clear it. Two pages can still end up wit
 line twice in a row after merging. About 200 KB at the limit is rewritten on each Enter,
 which is negligible for typing. Code: `src/core/cli/history.ts`.
 
+<a id="d-032"></a>
 ### D-032 · `/history list` and `/history clear`
 2026-11-25 · accepted
 
@@ -414,35 +541,32 @@ Consequences: other pages that are open keep the lines they had loaded in memory
 their new lines to the storage again, so clearing in one page does not wipe another page's
 Up-arrow list; reload it. There is no way to delete a single line.
 
+<a id="d-033"></a>
 ### D-033 · File upload over the device's receive protocol
 2026-11-26 · accepted
 
-Context: the device can receive a file through `TEXT` messages with controls `CMDSFQ` (query and
-status), `CMDSFS` (start), `CMDSFB` (block request and block) and, as agreed, `CMDSFA` (abort).
-Full description: [FILETRANSFER.md](FILETRANSFER.md).
-Decision: `FileUploader` (`src/core/transfer/uploader.ts`) is a stateless responder: it answers
-each block request with the data at that offset, never decides the order itself, and never polls
-while requests keep arriving. Progress is the highest requested offset over the size. CRC-32 is
-written as `0x` and eight lowercase hex digits; `max` limits the base64 text, so a block carries
-`floor(max / 4) * 3` bytes. Because messages can be lost in either direction, a quiet timer
-(restarted by every request) climbs a ladder: query, then query plus re-send of the last block,
-then failure after `maxQuietRetries`; an `ACTIVE` answer's `sizeReceived` is the offset the device
-needs, so the app sends that block at once (the firmware accepts a block without a fresh request
-at the right offset). Before the first request, the start is repeated instead. Cancel sends
-`CMDSFA` and repeats it if unconfirmed; later requests for an aborted upload get one `CMDSFA` per
-second. After a link loss and reconnection, the start is repeated with the same token rather than
-querying. All timing is in `DEFAULT_UPLOAD_OPTIONS` (`options.ts`) and documented in
-FILETRANSFER.md; there is no run-time setting. The `Session` gained a `text` event for incoming
-`TEXT` messages it does not interpret and `sendText()`; the raw-traffic view (`/raw on`) shows every
-transfer message and replaces only the data of blocks sent to the device with `<data>`. A simulated receiving device (`simReceiver.ts`, in `SimulatedTransport`) repeats requests
-like the firmware, checks the CRC and can lose messages from a seed, which the tests use to prove
-recovery (every single-loss case, and 20% loss both ways over several seeds).
-Consequences: one upload at a time; the file is held in memory (16 MiB cap); the app may send a
-duplicate block after silence, harmless by the protocol. Unverified on hardware: see the end of
-FILETRANSFER.md.
+Context: the device can receive a file through `TEXT` messages with controls `CMDSFQ` (query and status),
+`CMDSFS` (start), `CMDSFB` (block request and block) and, as agreed, `CMDSFA` (abort). The protocol and the
+behaviour of the app are described in FILETRANSFER.md; this entry records the choices.
+Decision: `FileUploader` (`src/core/transfer/uploader.ts`) is a stateless responder: it answers each block
+request with the data at that offset, never decides the order itself, and never polls while requests keep
+arriving. Progress is the highest requested offset over the size. Because messages can be lost in either
+direction, a quiet timer (restarted by every request) climbs a ladder of queries and re-sends before failing;
+an `ACTIVE` answer's `sizeReceived` is the offset the device needs, so the app sends that block at once (the
+firmware accepts a block without a fresh request at the right offset). Before the first request the start is
+repeated instead; cancel sends `CMDSFA` and repeats it if unconfirmed; after a link loss and reconnection the
+start is repeated with the same token rather than querying. All timing is in `DEFAULT_UPLOAD_OPTIONS`
+(`options.ts`); there is no run-time setting. `Session` gained a `text` event for incoming `TEXT` messages it
+does not interpret, and `sendText()`; `/raw on` shows every transfer message, replacing only the data of blocks
+sent to the device with `<data>`. A simulated receiving device (`simReceiver.ts`, in `SimulatedTransport`)
+repeats requests like the firmware, checks the CRC and can lose messages from a seed, which the tests use to
+prove recovery (every single-loss case, and 20% loss both ways over several seeds).
+Consequences: one upload at a time; the file is held in memory (16 MiB cap); the app may send a duplicate block
+after silence, harmless by the protocol. Unverified on hardware: see the end of FILETRANSFER.md.
 
+<a id="d-034"></a>
 ### D-034 · Tabs, one shared session, and the browser's file picker
-2026-11-26 · accepted; the file picker part was replaced by D-038
+2026-11-26 · accepted; partly superseded by D-038 (the file picker)
 
 Decision: the interface has two tabs, Terminal and Upload (`src/ui/MainView.vue`). The session is
 created by `MainView` and shared; the terminal controller and the uploader are views of it. The
@@ -459,9 +583,10 @@ size, status; never contents) is kept in browser storage like the input history 
 `bleterm.uploads`, 200 entries, merged on write; an entry left `sending` by a closed page shows as
 `interrupted`), with a Clear button.
 Consequences: the desktop file dialogs are the one thing not tested automatically: a manual check
-per OS is listed in FILETRANSFER.md. The macOS panel ignores the `accept` filter, which is
+per OS is listed in UPLOAD_UI.md. The macOS panel ignores the `accept` filter, which is
 unused. `TerminalView` takes the session and an `active` flag instead of creating its own.
 
+<a id="d-035"></a>
 ### D-035 · `/raw on` and file transfers
 2026-11-26 · accepted
 
@@ -477,6 +602,7 @@ it cannot be told from a `max` by its content. Code: `hideBlockData` in
 Consequences: a long upload prints two lines per block while `/raw` is on; the display is capped
 by the terminal's 10,000-line limit, so `/raw off` before a large upload keeps the earlier output.
 
+<a id="d-036"></a>
 ### D-036 · `/send` no longer checks the number of fields
 2026-11-26 · accepted
 
@@ -496,6 +622,7 @@ the same way if they get in the way.
 Consequences: `/send TEXT`, `/send STATUS x` and the like are now sent, and the device may ignore
 or misread them. The help line reads `/send <TYPE> [fields…]`. Code: `src/core/cli/send.ts`.
 
+<a id="d-037"></a>
 ### D-037 · The status query `CMDSFQ` has no argument
 2026-11-26 · accepted
 
@@ -511,10 +638,11 @@ status query, the one on opening the tab, after a reconnection, and on each rung
 ladder, without an argument. The other transfer messages (`CMDSFS`, `CMDSFB`, `CMDSFA`) keep their
 payloads, which carry the protocol's fields.
 Consequences: this replaces the "empty argument" decision in D-033 and the earlier note in
-FILETRANSFER.md. Other messages may turn out to need the same treatment; the author is testing
+FILETRANSFER.md ("No argument"). Other messages may turn out to need the same treatment; the author is testing
 them, and each one is a one-line change in `FileUploader`. Tests check the exact bytes for
 `msg.text`, the session, the uploader's fake link (every query, on every rung) and `/send`.
 
+<a id="d-038"></a>
 ### D-038 · Real file access, and "Send again" for past uploads
 2026-11-26 · accepted
 
@@ -541,8 +669,9 @@ Consequences: this supersedes D-034's "no Tauri dialog or filesystem plugin": th
 carries three plugins and four capabilities, and the history stores full file paths (never contents).
 The web logic is tested with fake handles, and was run in Chrome with real handles from the page's
 private file system (change, removal, reload); the desktop plugins, and the persisted scope after a
-restart, are only checked by the manual list in FILETRANSFER.md. Firefox and Safari get the fallback.
+restart, are only checked by the manual list in UPLOAD_UI.md. Firefox and Safari get the fallback.
 
+<a id="d-039"></a>
 ### D-039 · `/raw` is remembered, and Enter connects to the last device
 2026-11-26 · accepted
 
@@ -562,6 +691,7 @@ Consequences: the `storage` prop of `TerminalView` (was `historyStorage`) now se
 this setting. A user who types something other than Enter, `y` or `yes` at the connect question gets
 no connection, as before.
 
+<a id="d-040"></a>
 ### D-040 · "Send again" is an item of an Actions menu
 2026-11-26 · accepted
 
@@ -581,6 +711,7 @@ Consequences: one more click than before for the common case, by request. Checke
 Escape, outside click, and two clicks re-sending a file; the keyboard navigation is covered by the
 unit tests of `nextMenuIndex`.
 
+<a id="d-041"></a>
 ### D-041 · The Layout tab reuses the uploader
 2026-11-26 · accepted
 
@@ -606,6 +737,7 @@ to be recorded (it is, as panels are hidden, not removed); `validateLayoutVersio
 `sanitizeLayoutVersion` are tested, and a layout was sent to the simulated device and checked byte for
 byte, including accented characters.
 
+<a id="d-042"></a>
 ### D-042 · A reminder to run `dashio layout <version>` after a layout upload
 2026-11-26 · accepted
 
@@ -623,82 +755,64 @@ immediately may not see it (the Layout tab label does not flag it); it is the pl
 at when the upload ends. Running the command from the message with one click is a possible later
 addition. The rule is unit-tested; the display was checked in Chrome.
 
-### D-043 · The layout version is a non-negative integer
-2026-11-26 · accepted; the handling of leading zeros was changed by D-044
+<a id="d-043"></a>
+### D-043 · The layout version is a non-negative integer, converted when it is used
+2026-11-26 · accepted (merges the former D-043 and D-044)
 
-Decision: the version of a layout (D-041) is a non-negative integer and contains no other character: one
-to five of the digits `0` to `9`, so 0 to 99999. This replaces the earlier rule of letters, digits, `.`
-and `_`. Everything that is not an ASCII digit, including signs, dots, spaces and the digits of other
-scripts, is removed as it is typed or pasted (`v 1-2.5!` becomes `125`), the field holds at most five,
-and an empty version is refused as before. Leading zeros are kept exactly as typed: the version is part
-of a file name and of the command `dashio layout <version>`, not a number to be converted, so `007` stays
-`007` and the file is `/DashLayout_007.txt`. The numeric keyboard is requested on devices that have one
-(`inputmode="numeric"`). `layoutVersionFromTarget`, which recovers the version for the reminder of D-042,
-accepts only the new form, so an old upload named like `/DashLayout_1.2.txt` in the history gets no
-reminder if it is ever replayed through it (that history entry has no Actions menu anyway). Code:
-`src/core/transfer/layout.ts`.
-Consequences: a version such as `1.2` or `v3` can no longer be sent from the app; if the device needs
-one, the rule is a single pattern in `layout.ts` (`DIGIT`) and its messages. Entries already in the
-history from before the change keep their names.
+Decision: the version of a layout (D-041) is a non-negative integer: one to five digits `0` to `9`, so 0 to
+99999. This replaced the first rule (letters, digits, `.` and `_`). Everything that is not an ASCII digit,
+including signs, dots, spaces and the digits of other scripts, is removed as it is typed or pasted
+(`v 1-2.5!` becomes `125`), the field holds at most five, and an empty version is refused. The numeric
+keyboard is requested on devices that have one (`inputmode="numeric"`).
 
+The device expects a number, so the version is converted to an integer where the file name and the command
+are built: `007` becomes `7`, `000` becomes `0`, `0100` becomes `100` (`normalizeLayoutVersion` in `layout.ts`,
+applied inside `layoutFileName` and `layoutCommand`, so no caller can forget it). The first version of this
+rule kept leading zeros as typed; that was changed for this reason. The field is not rewritten while the user
+types, since a "0" followed by a "7" would jump around; it keeps the typed text and the hint shows the outcome,
+with "(leading zeros removed)" when it differs. `layoutVersionFromTarget`, which recovers the version for the
+reminder of D-042, accepts only the form the app produces (`0`, or a non-zero digit followed by up to four
+digits).
+
+Consequences: a version such as `1.2` or `v3` can no longer be sent; if the device needs one, the rule is a
+single pattern in `layout.ts` (`DIGIT`) and its messages. Two typed versions can give the same file (`7` and
+`007`); the history shows the name as sent, and entries from before the change keep their names (an old
+`/DashLayout_1.2.txt` gets no reminder if replayed, and has no Actions menu anyway). Code:
+`src/core/transfer/layout.ts`. The screen is described in UPLOAD_UI.md, "The Layout tab".
+
+<a id="d-044"></a>
 ### D-044 · The layout version is converted to an integer
-2026-11-26 · accepted
+2026-11-26 · merged into D-043
 
-Context: D-043 kept leading zeros as typed. The device expects a number.
-Decision: the version is converted to an integer where the file name and the command are built, so
-`007` becomes `7`, `000` becomes `0` and `0100` becomes `100` (`normalizeLayoutVersion` in `layout.ts`:
-`String(Number.parseInt(version, 10))` for a string of digits, which is exact for at most five digits,
-and anything else returned unchanged for the caller to have validated). It is applied inside
-`layoutFileName` and `layoutCommand`, which `layoutFile`, `layoutTarget` and the reminder use, so no
-caller can forget it: the file is `DashLayout_7.txt`, the target `/DashLayout_7.txt`, the reminder
-`dashio layout 7`. The field is not rewritten while the user types, since a "0" followed by a "7"
-would otherwise jump around; it keeps the typed text and the hint shows the outcome, with
-"(leading zeros removed)" when it differs. `layoutVersionFromTarget` now accepts only the form without
-leading zeros (`0`, or a non-zero digit followed by up to four digits), which is all the app produces,
-so an upload named with leading zeros gets no reminder. The accepted input is unchanged: one to five
-digits, so versions 0 to 99999.
-Consequences: two different typed versions can give the same file (`7` and `007`); the history shows
-the name as sent. Tests cover the conversion, its idempotence, the names, the command, the reminder, an
-end-to-end upload of `007` to the simulated device (it receives only `/DashLayout_7.txt`), and the
-display in Chrome.
+The conversion of the version to an integer (`007` gives `7`) is part of D-043 now. The number is kept so that
+references to it stay valid.
 
+<a id="d-045"></a>
 ### D-045 · The layout is cleaned and checked as base-64 before it is sent
 2026-11-26 · accepted
 
 Context: what the user enters in the layout text area is base-64 text, usually pasted from elsewhere, with
 quotes, indentation and line breaks around it.
-Decision: `prepareLayout` (`src/core/transfer/layout.ts`) turns the input into the file's contents in
-three steps, and the layout is sent only when all three succeed: (1) every line loses the spaces, tabs,
-carriage returns and double quotes at both ends, in any mix, repeatedly (the quote is the plain `"`, and
-tabs and carriage returns are stripped with the spaces so that a line like `<tab>"QUJD"` is cleaned too);
-(2) the lines (split at `\n`, `\r\n` or a lone `\r`) are joined and every space, tab, carriage return and
-line feed that remains is removed; (3) the result must be standard base-64 with padding, checked by
-`base64Problem` (`protocol.ts`, the same rule as `fromBase64`, but giving the reason): no character outside
-`A-Za-z0-9+/=`, `=` only at the end and at most twice, length a multiple of 4, and not empty. URL-safe
-base-64 and unpadded text are refused. If a step fails, `LayoutView` shows the problem in red under the
-Send button ("The layout is not valid base-64: … Nothing was sent."), starts no upload and records
-nothing in the history, so the check happens at the moment of sending and cannot be skipped. A character
-that does not belong is reported with the number of its line in the original input (blank lines count),
-which is what the user can act on; the other failures are reported by reason. The same check runs while
-the user types and is shown under the text area ("Valid base-64, N characters." or, in amber,
-"Not valid base-64 yet: …"), and the red message is cleared whenever the text or the version changes, so
-that it does not outlive its cause. The Send button stays enabled while the text is invalid, on purpose:
-pressing it is what explains the problem.
-Interpretation, to be confirmed: the cleaned text is what goes into the file, as text; it is **not
-decoded**. The upload already carries file bytes as base-64 blocks, the file is a `.txt`, and the request
-said the result is "sent". If the device wants the decoded bytes, it is one call in `LayoutView`
-(`fromBase64(result.value)` instead of the text). Also, the version handling (D-043, D-044) is unchanged.
-Consequences: an input with a comma, a bracket or a stray quote inside a line (for example a pasted JSON
-list) is refused, not repaired. The file contains no line break, so it is one line of up to the whole
-layout. Tests cover each step on its own, the order (quotes go per line before joining, a quote inside a
-line stays and is refused), CRLF and lone CR, blank lines, a long value wrapped over many lines, the
-reasons and line numbers, an end-to-end upload of a messy multi-line input to the simulated device (it
-receives exactly the cleaned text), and the behaviour in Chrome (warning, nothing sent, clearing of the
-message, valid input sent).
+Decision: `prepareLayout` (`src/core/transfer/layout.ts`) turns the input into the file's contents in three
+steps, and the layout is sent only when all three succeed: (1) every line loses the spaces, tabs, carriage
+returns and double quotes at both ends; (2) the lines are joined and all whitespace that remains is removed;
+(3) the result must be standard padded base-64, checked by `base64Problem` (`protocol.ts`, the same rule as
+`fromBase64`, but giving the reason). The exact rules and the messages are in UPLOAD_UI.md, "The Layout tab".
+The check happens at the moment of sending (a red message, no upload, nothing in the history), so it cannot be
+skipped, and also while the user types (a line under the text area). A character that does not belong is
+reported with the number of its line in the original input, which is what the user can act on. The Send button
+stays enabled while the text is invalid, on purpose: pressing it is what explains the problem.
+Interpretation, to be confirmed: the cleaned text is what goes into the file, as text; it is **not decoded**.
+The upload already carries file bytes as base-64 blocks, the file is a `.txt`, and the request said the result
+is "sent". If the device wants the decoded bytes, it is one call in `LayoutView` (`fromBase64(result.value)`
+instead of the text).
+Consequences: an input with a comma, a bracket or a stray quote inside a line (for example a pasted JSON list)
+is refused, not repaired. The file contains no line break, so it is one line of up to the whole layout. Tests
+cover each step, the order, CRLF and lone CR, the reasons and line numbers, and an end-to-end upload of a messy
+multi-line input to the simulated device.
 
-
+<a id="d-046"></a>
 ### D-046 · Firmware upload is a tab of its own, sending as `:OTA`
-
 Context: the device installs a file uploaded under the name `:OTA` as new firmware. The request: choose
 between a normal file and a firmware image, as two tabs; the firmware dialog filters `*.bin`; no target
 name field; the rest, and the list of uploads, as for files.
@@ -713,10 +827,10 @@ Not done, on purpose: no confirmation before sending firmware (say if wanted). T
 as `:OTA`, the dialog filters of both builds, and clearing one part of the list; checked in Chrome
 against the simulator with a stubbed file picker (the native dialog cannot be driven).
 
+<a id="d-047"></a>
 ### D-047 · The firmware image is checked as an ESP32 application image, and a bad one blocks Send
-
 Context: the Firmware tab only filtered by extension, which does not tell a firmware from any other `.bin`.
-Decision: before sending, the file is parsed as an esp-idf application image (see FILETRANSFER.md, "The
+Decision: before sending, the file is parsed as an esp-idf application image (see UPLOAD_UI.md, "The
 Firmware tab", for the checks). Failing blocks Send (chosen over a warning) and says why on screen; the
 check runs when the file is chosen, on the bytes read at Send (the file may have changed), and for "Send
 again". Any ESP32-family chip is accepted (chosen over a fixed chip) and its name is shown, with project name,
@@ -728,8 +842,8 @@ image with and without hash, trailing data, chips, segment count limits, files t
 truncation length, damage in each region, a wrong hash with a right checksum, a bootloader, odd text in the
 descriptor; checked in Chrome with a text file named `.bin` (refused) and a crafted image (accepted and sent).
 
+<a id="d-048"></a>
 ### D-048 · A write that never finishes must not block the queue
-
 Context: during a firmware upload the device asked for offset 104625 about 25 times; the app had sent
 that block once (`tx ... <data>`) and then sent nothing, not even the user's commands, until the device
 gave up with "Timed out waiting for data". All messages go through one queue, and the first write
@@ -744,8 +858,8 @@ write error in the terminal instead of silence, which helps find the cause. A sl
 Tests: a stuck write fails after the limit and the next message goes through; a user command waits only
 as long as the stuck write; the Rust bridge builds (a timeout around a hardware call cannot be unit tested here).
 
+<a id="d-049"></a>
 ### D-049 · Always answer a block request; abort on a loop or on 30 s of silence
-
 Context: after D-048 the app skipped requests for a block it was still writing, which breaks the protocol's
 simple rule that a request is answered. Requested: always reply with the requested block, even a resend;
 abort when more than 10 requests in a row ask for an already-sent block; abort when no block request
@@ -766,7 +880,9 @@ ignored requests and statuses do not; reconnection resets; the 30 s timing exact
 by new and old requests, not by statuses or ignored requests, not before the first request, not while paused
 (30 s from the next request), not while cancelling, and a different setting.
 
-## D-050: Slow writes are reported on screen
+<a id="d-050"></a>
+### D-050 · Slow writes are reported on screen
+accepted
 
 A write that is not accepted within `slowWriteMs` (500 ms, `SessionOptions`) is reported in amber, whether
 or not `/raw` is on: once while it is still pending (`Write not accepted after 500 ms: CMDSFB, 160 bytes,
@@ -779,7 +895,9 @@ The line names the write type for that reason. The app cannot see inside CoreBlu
 symptom and its duration, not the signal itself. Note: when our 5 s Rust timeout drops a queued write, btleplug
 keeps its data queued and sends it when the signal finally comes (stale blocks may then arrive late).
 
-## D-051: Local btleplug patch for write-without-response stalls on macOS
+<a id="d-051"></a>
+### D-051 · Local btleplug patch for write-without-response stalls on macOS
+accepted
 
 Problem: on macOS btleplug queues a write without response while CoreBluetooth's
 `canSendWriteWithoutResponse` is false, and releases it only when CoreBluetooth calls
@@ -812,7 +930,9 @@ Fix: btleplug 0.13.5 is copied to `vendor/btleplug` and used through `[patch.cra
   - `dropped N queued write(s) whose caller had already given up`.
 Remove the patch when upstream fixes the problem (see the issue we opened on btleplug).
 
-## D-052: Stale messages are withdrawn from the write queue
+<a id="d-052"></a>
+### D-052 · Stale messages are withdrawn from the write queue
+accepted
 
 After a stuck write, the block replies queued behind it (one per repeated request) each took their own 5 s,
 so `CMDSFA` went out 50 s late and typed commands waited 100 s or more. `Session.sendText` has a new option
@@ -826,7 +946,9 @@ request" (D-049) is unchanged, and a reply of an old upload is not mistaken for 
 per upload object). Replies for the same running upload that pile up behind a slow write are still all sent,
 in order; the device ignores a block at an offset it is already past.
 
-## D-053: Resent bytes, speed, time remaining, and the time and speed of past uploads
+<a id="d-053"></a>
+### D-053 · Resent bytes, speed, time remaining, and the time and speed of past uploads
+accepted
 
 - **Resent bytes** (`job.resentBytes`): each block handed to the link is compared with `sentThrough`, the end of
   the furthest block handed over so far; the part of the new block below it counts as resent. So a repeated
@@ -850,7 +972,9 @@ in order; the device ignores a block at an offset it is already past.
   upload is the average over the part that went through. Entries stored before this change, or left by a
   closed page, show neither. Unusable stored numbers are dropped, not the entry.
 
-## D-054: Compression of uploads with tamp
+<a id="d-054"></a>
+### D-054 · Compression of uploads with tamp
+2026-11-28 · accepted
 
 - **Protocol**: `CMDSFS` has a new field right after the token: `U` (as it is) or `T<window>-<uncompressed
   size>` (tamp stream). `size` is the number of bytes sent, because everything the device sees is in sent bytes:
@@ -875,7 +999,9 @@ in order; the device ignores a block at an offset it is already past.
 - **Not decided here**: what the device does with a stream that has errors in the middle (it only learns of them
   when decompressing), and a resume after a reconnection (works as before: offsets are in sent bytes).
 
-## D-055: The `fileCompression` capability decides what uploads offer
+<a id="d-055"></a>
+### D-055 · The `fileCompression` capability decides what uploads offer
+2026-11-29 · accepted
 
 - `FW_CAP` may have `fileCompression`, an array of `CMDSFS` compression values. `Session` now emits
   `capabilities` when they arrive and when they are forgotten (new connection), so the tabs follow them.
@@ -887,7 +1013,9 @@ in order; the device ignores a block at an offset it is already past.
 - A `T<n>` entry sets the window; `T` alone means 10; a window outside 8 to 15 makes the entry unusable.
 - Not decided: what the entries after `T<window>` (`T10-...`) would mean; they are ignored.
 
-## D-056: Release builds on GitHub Actions, unsigned
+<a id="d-056"></a>
+### D-056 · Release builds on GitHub Actions, unsigned
+2026-11-29 · accepted
 
 - `.github/workflows/release.yml` runs on a pushed tag `v*` (or by hand from the Actions tab with a tag name). It runs the
   tests (`npm test`, the web build, `cargo test` for the ble and server crates), creates a **draft** release,
