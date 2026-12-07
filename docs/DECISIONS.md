@@ -53,6 +53,8 @@ The entries below are in the order they were written; numbers never change.
 | [D-032](#d-032) | `/history list` and `/history clear` | accepted |
 | [D-036](#d-036) | `/send` no longer checks the number of fields | accepted |
 | [D-039](#d-039) | `/raw` is remembered, and Enter connects to the last device | accepted |
+| [D-057](#d-057) | Sending a command scrolls the output to the bottom | accepted (adds to D-018) |
+| [D-058](#d-058) | Messages nothing interprets are kept per control ID and shown in the Messages tab | accepted |
 
 **Web build and server**
 
@@ -303,7 +305,7 @@ previous command, so typing is never blocked. Tab completion applies only with t
 at the end of the line. History is kept in memory (500 entries, no consecutive
 duplicates; 2000 entries and saved across runs, see D-031). The output keeps the last 10,000 lines and
 follows new output only while scrolled to the bottom, so reading earlier output is not
-interrupted. Clicking the output focuses the prompt unless text is being selected.
+interrupted (except when the user sends a line, D-057). Clicking the output focuses the prompt unless text is being selected.
 `/quit` closes the window (`core:window:allow-close` capability); in a browser it prints
 a hint instead.
 
@@ -1027,3 +1029,37 @@ accepted
 - The release stays a draft so that it is reviewed and published by hand. The version in `package.json`,
   `Cargo.toml` and `tauri.conf.json` is not checked against the tag: change the three before tagging.
 - Not tried yet: nothing has run on GitHub. Expect a fix or two on the first run (Linux libraries, AppImage).
+
+<a id="d-057"></a>
+### D-057 · Sending a command scrolls the output to the bottom
+2026-12-07 · accepted
+
+- Context: the output follows new lines only while it is at the bottom (D-018). A user who had scrolled up and then typed
+  a command saw nothing happen: the echoed line and the reply were added out of sight.
+- Decision: pressing Enter scrolls the output to the bottom (nothing changes if it is already there), for a command and
+  also for the answer to a yes/no question. From then on the output follows as usual. Tab completion lists and other
+  keys do not scroll.
+- The scroll is synchronous and happens before the input line is echoed: the echo is printed through `print()`, which
+  decides whether to follow by looking at the position at that moment.
+
+<a id="d-058"></a>
+### D-058 · Messages nothing interprets are kept per control ID and shown in the Messages tab
+2026-12-07 · accepted
+
+- Context: the device sends messages for controls the app has no use for (sensor values, other selectors, buttons).
+  They were dropped, so there was no way to see what the device sends besides turning `/raw` on and reading the traffic.
+- Decision: `Session` keeps each received message that no part of the app consumes in `session.unhandled`
+  (`UnhandledStore`, `session/unhandled.ts`), per control ID (the first field after the message type), and emits an
+  `unhandled` event. A message is kept unless it is: `WHO` or `CONNECT`; a `SLCTR` for `CMDSVC` or `CMDCMD`; `FW_CAP`;
+  a `TEXT` for one of the file-transfer controls (`CMDSFQ`, `CMDSFS`, `CMDSFB`, `CMDSFA`); or a `LOG` for `CMDRES` or
+  `CMDEVT`. So `TEXT` for `CMDLN` or `CMDARG` and `SLCTR` for `CMDARG`/`CMDRUN` are kept, as is any message without a
+  known meaning. `TEXT` messages are still also emitted as `text`, which the uploader reads.
+- Each message is kept with the time the whole line was received, its type and the data after the control ID
+  (fields joined by a tab). **Each control keeps at most `maxUnhandledPerControl` messages** (session option, default
+  100); a newer one beyond that drops the oldest of the same control, never another control's.
+- The store is emptied when a new connection is made with `connect()` (messages of an earlier device would mislead) but not
+  by an automatic reconnection, and by the Clear button of the tab.
+- The **Messages** tab (`MessagesView.vue`) lists the control IDs sorted by name, each with its last message, the time it
+  was received (`HH:MM:SS.mmm`) and how many are kept. A control ID opens its messages, newest first, with a button back to
+  the list. Both views follow new messages live. The view stays mounted while hidden, like the terminal.
+- Not decided: persisting the messages across runs; filtering or searching them; a per-control limit.

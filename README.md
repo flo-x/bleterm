@@ -47,6 +47,19 @@ A fourth tab, **Layout**, sends base-64 text typed or pasted in a text area (cle
 as the file `/DashLayout_<version>.txt` (version: a
 non-negative integer of up to 5 digits, nothing else; leading zeros are removed, so `007` is sent as `7`), using the same upload as the Upload tab.
 
+### Messages the app does not interpret
+
+The **Messages** tab shows what the device sends on controls the app has no use for (the command, handshake,
+firmware-capability and file-transfer messages are not included). It lists each control ID with the last message
+received on it and when; clicking a control ID shows the messages kept for it, newest first. Each control keeps
+the last 100 messages (`maxUnhandledPerControl`), the oldest being dropped first; "Clear" empties the lists, and a new
+connection does too (D-058).
+
+### The terminal
+
+The output follows new lines while it is at the bottom; pressing Enter on a command scrolls it to the bottom first, so the
+reply is always in view (D-057).
+
 ### Bluetooth write stalls on macOS
 
 macOS sometimes stops reporting "ready to send" for writes without response. The app works around it with a

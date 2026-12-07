@@ -1,6 +1,6 @@
 # bleterm — Design
 
-Status: terminal, file upload (Upload, Firmware and Layout tabs) and web build done; releases are built on GitHub (D-056).
+Status: terminal, file upload (Upload, Firmware and Layout tabs), the Messages tab and web build done; releases are built on GitHub (D-056).
 What is still open is in sections 8 and 9.
 
 bleterm is a desktop application for macOS, Windows and Linux that talks to a single
@@ -132,7 +132,15 @@ the service argument of `/commands` and the subcommand of `/history`; a second T
 cannot be extended further. Up and Down walk the input history (2000 lines, saved in the
 browser's storage across runs), Escape clears the line,
 Ctrl+L (or Cmd+K) clears the screen. Device commands typed while disconnected,
-connecting or reconnecting are rejected with an error.
+connecting or reconnecting are rejected with an error. The output follows new lines only while
+scrolled to the bottom; sending a line (Enter) scrolls it to the bottom first, so the echo and the reply are
+visible (D-057).
+
+**Messages nothing interprets.** The device may send messages for other controls (sensor values, other selectors,
+buttons). The app keeps them in memory per control ID, at most 100 per control (the oldest are dropped first), and the
+**Messages** tab shows them: the list of control IDs with the last message and its time, and for one control all the kept
+messages, newest first (D-058). The command, handshake, `FW_CAP`, file-transfer and `CMDRES`/`CMDEVT` messages are not
+kept: the app uses them.
 
 ## 5. Connection lifecycle
 
@@ -212,7 +220,8 @@ flowchart TB
   - `session/session.ts` is the connection state machine (`idle`, `connecting`,
     `learning`, `ready`, `reconnecting`): handshake, learning, command execution,
     automatic reconnection. It emits `state`, `output`, `notice`, `traffic`, `device`, `text` (device
-    `TEXT` messages it does not interpret) and `capabilities` events. Device operations run one at a time through a queue.
+    `TEXT` messages it does not interpret), `unhandled` and `capabilities` events. It also keeps the
+    messages nothing consumes in `unhandled` (`session/unhandled.ts`, `UnhandledStore`: per control ID, bounded, D-058). Device operations run one at a time through a queue.
   - `cli/parser.ts` parses input lines and computes tab completions; `cli/controller.ts`
     implements the `/` commands and turns session events into terminal lines. The UI
     only provides a `TerminalHost` (`print`, `clear`, `quit`).
@@ -224,7 +233,7 @@ flowchart TB
   implements `TerminalHost`, and renders the output pane, the prompt (which shows the
   device name and state) and a status header. `mode.ts` picks the transport: Bluetooth
   inside Tauri, the simulator in a plain browser, or whatever `?mode=` /
-  `VITE_BLETERM_MODE` requests (`sim`, `bench`). `colors.ts` maps output colours.
+  `VITE_BLETERM_MODE` requests (`sim`, `bench`). `colors.ts` maps output colours. `MessagesView.vue` is the Messages tab.
   The BLE test bench (`src/spike/BleTestBench.vue`) is kept behind `mode=bench`.
 
 ### File upload
@@ -273,11 +282,11 @@ docs/                 DESIGN.md (this file), DECISIONS.md (index and reasons), P
 src/                  Vue front end
   platform/           per-target pieces: Host, transport factory, file sources (webFiles, desktopFiles,
                       handleStore), desktop.ts (Tauri only)
-  ui/                 MainView (tabs), TerminalView, UploadView, LayoutView, ActionMenu, UploadProgress,
+  ui/                 MainView (tabs), TerminalView, UploadView, LayoutView, MessagesView, ActionMenu, UploadProgress,
                       mode selection, colours, formatting
   core/cli/           input parser, completion, history, terminal controller (+ tests)
   core/protocol/      codec + framer (+ tests)
-  core/session/       session state machine, command vocabulary (+ tests)
+  core/session/       session state machine, command vocabulary, unhandled-message store (+ tests)
   core/transport/     Transport interface; Tauri BLE, WebSocket (+ wire.ts) and simulated implementations
   core/persist/       last-device store (browser storage)
   core/transfer/      file upload: protocol messages, CRC-32, FileUploader, history, simulated receiver
@@ -329,6 +338,7 @@ build.
 7. File upload (Upload, Firmware and Layout tabs, compression) — done (unit tests, simulated device with message
    loss, browser check in simulator mode). To check on hardware: see the end of FILETRANSFER.md and the manual
    checks in UPLOAD_UI.md.
+8. Messages tab (unhandled messages per control ID, D-058) — done (unit tests; not tried with a real device).
 
 ## 9. Open items
 

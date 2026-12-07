@@ -116,12 +116,19 @@ function caretToEnd() {
   });
 }
 
+/** Synchronous on purpose: the echoed input line is printed right after, and `print` only follows when already at the bottom. */
+function scrollToBottom() {
+  const el = outputEl.value;
+  if (el) el.scrollTop = el.scrollHeight;
+}
+
 function onKeydown(e: KeyboardEvent) {
   if (!controller) return;
   const el = e.target as HTMLInputElement;
   if (e.key === "Enter" && answerConfirm) {
     const line = input.value;
     input.value = "";
+    scrollToBottom();
     print({ kind: "input", text: line });
     answerConfirm(parseAnswer(line, confirmDefaultYes.value));
   } else if (e.key === "Escape" && answerConfirm) {
@@ -131,6 +138,7 @@ function onKeydown(e: KeyboardEvent) {
     const line = input.value;
     history.push(line);
     input.value = "";
+    scrollToBottom();
     void controller.submit(line);
   } else if (e.key === "ArrowUp") {
     e.preventDefault();

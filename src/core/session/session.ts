@@ -22,11 +22,21 @@ import {
   COMMAND_CONTROL,
   COMMAND_LINE_CONTROL,
   FW_CAP_CONTROL,
+  FILE_ABORT_CONTROL,
+  FILE_BLOCK_CONTROL,
+  FILE_QUERY_CONTROL,
+  FILE_START_CONTROL,
   OUTPUT_CONTROLS,
   RUN_CONTROL,
   SERVICE_CONTROL,
 } from "./controls";
+import { DEFAULT_MAX_UNHANDLED_PER_CONTROL, UnhandledStore, type UnhandledMessage } from "./unhandled";
 import { CommandVocabulary, learnAllCommandLists } from "./vocabulary";
+
+/** Text controls the file-transfer protocol uses; the uploader handles them. */
+const FILE_CONTROLS: readonly string[] = [FILE_QUERY_CONTROL, FILE_START_CONTROL, FILE_BLOCK_CONTROL, FILE_ABORT_CONTROL];
+/** Message types of the connection handshake, which the session consumes. */
+const HANDSHAKE_TYPES: readonly string[] = ["WHO", "CONNECT"];
 
 export type SessionState = "idle" | "connecting" | "learning" | "ready" | "reconnecting";
 
@@ -56,6 +66,8 @@ export interface SessionOptions {
   commandGapMs: number;
   /** Pause after CMDARG, before CMDRUN. */
   runGapMs: number;
+  /** How many unhandled messages are kept for each control ID; the oldest are dropped first. */
+  maxUnhandledPerControl: number;
 }
 
 export const DEFAULT_SESSION_OPTIONS: SessionOptions = {
@@ -71,6 +83,7 @@ export const DEFAULT_SESSION_OPTIONS: SessionOptions = {
   slowWriteMs: 500,
   commandGapMs: 20,
   runGapMs: 40,
+  maxUnhandledPerControl: DEFAULT_MAX_UNHANDLED_PER_CONTROL,
 };
 
 export interface DeviceOutput {
@@ -117,6 +130,8 @@ export interface SessionEvents {
   traffic: Traffic;
   device: DeviceSeen;
   text: TextMessage;
+  /** A message that nothing interprets was received and kept in `Session.unhandled`. */
+  unhandled: { controlId: string } & UnhandledMessage;
   /** The firmware capabilities changed: received, or forgotten (null) on a new connection. */
   capabilities: FirmwareCapabilities | null;
 }
@@ -166,6 +181,8 @@ export class Session {
   readonly events = new Emitter<SessionEvents>();
   readonly vocab = new CommandVocabulary();
   readonly options: SessionOptions;
+  /** Received messages that are not part of the command or file-transfer protocols, per control ID. */
+  readonly unhandled: UnhandledStore;
   state: SessionState = "idle";
   link: LinkInfo | null = null;
   who: WhoReply | null = null;
@@ -188,6 +205,7 @@ export class Session {
 
   private constructor(private readonly transport: Transport, options: Partial<SessionOptions>) {
     this.options = { ...DEFAULT_SESSION_OPTIONS, ...options };
+    this.unhandled = new UnhandledStore(this.options.maxUnhandledPerControl);
   }
 
   static async create(transport: Transport, options: Partial<SessionOptions> = {}): Promise<Session> {
@@ -228,6 +246,7 @@ export class Session {
     if (this.state !== "idle") throw new SessionError(`Cannot connect while ${this.state}`);
     this.scanning = false;
     this.stats = emptyStats();
+    this.unhandled.clear(); // messages of an earlier device would mislead; a reconnection keeps them
     try {
       await this.establish(id, expectedDeviceId, false);
     } catch (e) {
@@ -495,13 +514,17 @@ export class Session {
       if (caps) this.setCapabilities(caps);
       else this.notice("error", `Ignoring invalid ${FW_CAP_CONTROL} value: ${value}`);
     } else if (m.type === "TEXT") {
-      this.events.emit("text", { controlId: m.fields[0] ?? "", value: m.fields.slice(1).join("\t") });
+      const controlId = m.fields[0] ?? "";
+      this.events.emit("text", { controlId, value: m.fields.slice(1).join("\t") });
+      if (!FILE_CONTROLS.includes(controlId)) this.keepUnhandled(m);
     } else {
       const log = asEventLog(m);
       if (log && OUTPUT_CONTROLS.includes(log.controlId)) {
         for (const entry of log.entries) {
           for (const text of entry.lines) this.events.emit("output", { text, color: entry.color });
         }
+      } else if (!HANDSHAKE_TYPES.includes(m.type)) {
+        this.keepUnhandled(m);
       }
     }
 
@@ -511,6 +534,14 @@ export class Session {
       clearTimeout(w.timer);
       w.resolve(m);
     }
+  }
+
+  private keepUnhandled(m: DashMessage): void {
+    const controlId = m.fields[0];
+    if (!controlId) return;
+    const message: UnhandledMessage = { at: Date.now(), type: m.type, value: m.fields.slice(1).join("\t") };
+    this.unhandled.add(controlId, message);
+    this.events.emit("unhandled", { controlId, ...message });
   }
 
   private waitFor(match: (m: DashMessage) => boolean, timeoutMs: number, what: string): Promise<DashMessage> {

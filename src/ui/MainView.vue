@@ -11,15 +11,17 @@ import type { Platform } from "../platform";
 import TerminalView from "./TerminalView.vue";
 import LayoutView from "./LayoutView.vue";
 import UploadView from "./UploadView.vue";
+import MessagesView from "./MessagesView.vue";
 
 const props = defineProps<{ platform: Platform }>();
 
-type Tab = "terminal" | "upload" | "firmware" | "layout";
+type Tab = "terminal" | "upload" | "firmware" | "layout" | "messages";
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: "terminal", label: "Terminal" },
   { id: "upload", label: "Upload" },
   { id: "firmware", label: "Firmware" },
   { id: "layout", label: "Layout" },
+  { id: "messages", label: "Messages" },
 ];
 
 /** The list of past uploads, shared by the Upload and Firmware tabs. */
@@ -136,6 +138,9 @@ function onTabKeydown(e: KeyboardEvent) {
     </div>
     <div id="panel-layout" v-show="tab === 'layout'" class="panel" role="tabpanel" aria-labelledby="tab-layout">
       <LayoutView :uploader="uploader" :session="session" />
+    </div>
+    <div id="panel-messages" v-show="tab === 'messages'" class="panel" role="tabpanel" aria-labelledby="tab-messages">
+      <MessagesView :session="session" />
     </div>
   </div>
 </template>
