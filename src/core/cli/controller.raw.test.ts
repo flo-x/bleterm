@@ -12,7 +12,6 @@ async function connected() {
   const terminal = new TerminalController(
     session,
     { print: (l) => lines.push(l), clear: () => undefined, quit: () => undefined },
-    30,
   );
   await terminal.submit("/scan");
   const deadline = Date.now() + 1500;
@@ -99,7 +98,6 @@ async function terminalWith(storage: KeyValueStorage) {
   const terminal = new TerminalController(
     session,
     { print: (l) => lines.push(l), clear: () => undefined, quit: () => undefined },
-    30,
     undefined,
     new FlagStore(storage, RAW_TRAFFIC_KEY),
   );
@@ -146,7 +144,7 @@ describe("/raw is remembered from one run to the next", () => {
     expect(storage.data.has(RAW_TRAFFIC_KEY)).toBe(false);
 
     const session = await Session.create(new SimulatedTransport({ replyDelayMs: 1 }));
-    const plain = new TerminalController(session, { print: () => undefined, clear: () => undefined, quit: () => undefined }, 30);
+    const plain = new TerminalController(session, { print: () => undefined, clear: () => undefined, quit: () => undefined });
     await plain.submit("/raw on");
     expect(plain.showRaw).toBe(true);
   });

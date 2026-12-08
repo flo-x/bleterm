@@ -116,7 +116,7 @@ Lines starting with `/` are handled by the app and never sent to the device:
 
 | Command | Purpose |
 |---|---|
-| `/scan` | Scan for 10 s and list DashIO devices as `[n] name rssi` |
+| `/scan` | Scan, listing DashIO devices as `[n] name rssi`, until you connect to one (D-059) |
 | `/connect [n]` | Connect to device `n` of the scan list (no argument: the only device found) |
 | `/disconnect` | Disconnect; also cancels a running reconnection |
 | `/send <TYPE> [fields…]` | Send one custom DashIO message, with exactly the fields given: the app adds the `Device_ID` and the tabs, and does not check how many fields a type takes. Fields are separated by spaces; a field containing spaces is in double quotes (`\"` and `\\` escape) and `""` is an empty field. Refused only: an unknown type (`WHO`, `CONNECT`, `STATUS`, `BTTN`, `MENU`, `TEXT`, `SLDR`, `KNOB`, `DIAL`, `DIR`, `CLR`, `SLCTR`), tabs or line breaks inside a field, no `Device_ID` yet, more than 1100 bytes. Examples: `/send TEXT CMDLN "sys info"`, `/send TEXT CMDSFQ` (no argument), `/send TEXT CMDSFQ ""` (an empty argument) |
@@ -170,10 +170,10 @@ stateDiagram-v2
 - On startup the app scans; if the last device is found, it **proposes** it
   ("The last device, X, is here. Connect? (Y/n)") and waits for the user: a bare Enter, `y` or `yes`
   connects; `n`, or anything else typed, does not. It never connects
-  automatically at startup. If it is not found when the scan ends, the app says so. A
+  automatically at startup. If it is not found, the proposal stays pending while the scan goes on. A
   manual `/scan`, `/connect` or `/disconnect` before the device appears cancels the
   proposal. Nothing is proposed when nothing is remembered or storage is unavailable.
-- A scan (10 s, devices listed as `[n] name rssi`) also starts automatically after
+- A scan (devices listed as `[n] name rssi`; it has no end of its own and stops when a connection is started, D-059) also starts automatically after
   `/disconnect` and after an automatic reconnection gives up. Cancelling a reconnection
   with `/disconnect` starts exactly one scan. A failed first connection does not scan.
 - After an unexpected drop, the app reconnects automatically with backoff for up to

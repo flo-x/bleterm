@@ -28,7 +28,7 @@ async function setup(options: { lines?: number; withHistory?: boolean } = {}) {
     quit: () => undefined,
     ...(withHistory ? { history } : {}),
   };
-  const terminal = new TerminalController(session, host, 30);
+  const terminal = new TerminalController(session, host);
   const run = async (line: string) => {
     printed.length = 0;
     await terminal.submit(line);

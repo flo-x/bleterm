@@ -55,6 +55,7 @@ The entries below are in the order they were written; numbers never change.
 | [D-039](#d-039) | `/raw` is remembered, and Enter connects to the last device | accepted |
 | [D-057](#d-057) | Sending a command scrolls the output to the bottom | accepted (adds to D-018) |
 | [D-058](#d-058) | Messages nothing interprets are kept per control ID and shown in the Messages tab | accepted |
+| [D-059](#d-059) | A scan runs until the user connects to a device | accepted; supersedes the 10 s of D-014 and D-024 |
 
 **Web build and server**
 
@@ -260,7 +261,7 @@ automatically; a failed first connection just returns to idle. All values are
 Decision: a line starting with `/` is an app command (case-insensitive name,
 whitespace-separated arguments). Otherwise the first two words are service and command,
 and the argument is the rest of the line after the whitespace following the command,
-kept verbatim including inner and trailing spaces. `/scan` scans for 10 s and numbers
+kept verbatim including inner and trailing spaces. `/scan` scans (for 10 s then; until a connection is made since D-059) and numbers
 devices in discovery order; `/connect` without a number connects to the only device found.
 Validation (unknown service, unknown command, argument size) happens before anything is
 sent. `/log` was planned here and later dropped (D-030).
@@ -377,7 +378,7 @@ and sent with the usual chunk pacing; `/raw on` shows it.
 ### D-024 · Automatic scans
 2026-11-19 · accepted
 
-Decision: the terminal controller starts the same 10 s scan as `/scan` at startup, after
+Decision: the terminal controller starts the same scan as `/scan` (10 s at the time; D-059 removed the time limit) at startup, after
 `/disconnect`, and when an automatic reconnection gives up (the transition from
 `reconnecting` to `idle` not caused by `/disconnect`; it runs after the "Could not
 reconnect" notice so the messages stay in order). Scan failures, such as Bluetooth being
@@ -500,7 +501,7 @@ saved whenever a connection becomes ready. At startup the controller scans and, 
 device is seen, asks "Connect?" (answered in the terminal like the takeover question), and
 connects with the stored `Device_ID` as the expected one, so a different device at the same
 address is refused. It never connects without the answer. A manual `/scan`, `/connect` or
-`/disconnect` cancels the proposal; if the scan ends without the device, that is reported.
+`/disconnect` cancels the proposal; if the scan ends without the device, that was reported (no longer: the scan has no end, D-059).
 Unreadable, corrupted or blocked storage means "nothing remembered".
 Consequences: the web build remembers per browser, so another browser or a cleared profile
 starts without a proposal; a different server never finds the remembered identifier (MAC
@@ -1063,3 +1064,20 @@ accepted
   was received (`HH:MM:SS.mmm`) and how many are kept. A control ID opens its messages, newest first, with a button back to
   the list. Both views follow new messages live. The view stays mounted while hidden, like the terminal.
 - Not decided: persisting the messages across runs; filtering or searching them; a per-control limit.
+
+<a id="d-059"></a>
+### D-059 · A scan runs until the user connects to a device
+2026-12-08 · accepted
+
+- Context: a scan stopped by itself after 10 s ("Scan finished: n device(s)"). A device that started advertising later, or
+  one the user was slow to pick, needed another `/scan`.
+- Decision: `/scan` and the automatic scans (at startup, after `/disconnect`, after a reconnection gives up) have no
+  duration. They go on, listing each new device as `[n] name rssi`, until a connection is started: `connectTo` stops the
+  scan first, for `/connect` and for accepting the startup proposal alike. The "Scanning for DashIO devices…" line says so.
+  The "Scan finished" message is gone, and so is the controller's `scanDurationMs` parameter.
+- The startup proposal of the remembered device (D-030) no longer ends with "was not found": it stays pending until the
+  device shows up, or until `/scan`, `/connect` or `/disconnect` cancels it.
+- A connection that fails leaves the app idle and **not scanning** (as before: D-024); the list on screen is still valid and
+  `/connect <n>` tries again, or `/scan` scans again. `/scan` while scanning starts a fresh scan and a fresh list.
+- Cost: the radio scans for as long as the user does nothing, which uses more power than 10 s did; and a device that
+  advertises with a changing address can add lines to the list indefinitely.

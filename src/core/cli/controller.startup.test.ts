@@ -50,7 +50,7 @@ async function setup({ remembered = REMEMBERED, answer, device, withStore = true
   }
   const store = new LastDeviceStore(memory());
   if (remembered) store.save(remembered);
-  const terminal = new TerminalController(session, host, 30, withStore ? store : undefined);
+  const terminal = new TerminalController(session, host, withStore ? store : undefined);
   const texts = (kind: TerminalLine["kind"]) => lines.filter((l) => l.kind === kind).map((l) => l.text);
   return { session, terminal, store, questions, defaults, texts };
 }
@@ -63,14 +63,15 @@ const until = async (condition: () => boolean) => {
   }
 };
 
-const scanFinished = (texts: (k: TerminalLine["kind"]) => string[]) => () =>
-  texts("info").some((t) => t.startsWith("Scan finished"));
+/** The first device of the scan has been listed. */
+const deviceListed = (texts: (k: TerminalLine["kind"]) => string[]) => () =>
+  texts("info").some((t) => t.startsWith("[1] "));
 
 describe("remembering the last device", () => {
   it("saves the device once the connection is ready", async () => {
     const { terminal, store, texts } = await setup({ remembered: null });
     await terminal.submit("/scan");
-    await until(scanFinished(texts));
+    await until(deviceListed(texts));
     expect(store.load()).toBeNull();
     await terminal.submit("/connect 1");
     expect(store.load()).toEqual(REMEMBERED);
@@ -79,7 +80,7 @@ describe("remembering the last device", () => {
   it("does not save a device whose connection failed", async () => {
     const { terminal, store, texts, session } = await setup({ remembered: null, device: { ignore: ["WHO"] } });
     await terminal.submit("/scan");
-    await until(scanFinished(texts));
+    await until(deviceListed(texts));
     await terminal.submit("/connect 1");
     expect(session.state).toBe("idle");
     expect(store.load()).toBeNull();
@@ -105,7 +106,7 @@ describe("proposing the last device at startup", () => {
   it("stays idle on no", async () => {
     const { terminal, session, questions, texts } = await setup({ answer: false });
     await terminal.startup();
-    await until(scanFinished(texts));
+    await until(deviceListed(texts));
     expect(questions).toHaveLength(1);
     expect(session.state).toBe("idle");
   });
@@ -113,35 +114,34 @@ describe("proposing the last device at startup", () => {
   it("asks once even though the device is seen repeatedly", async () => {
     const { terminal, questions, texts } = await setup({ answer: false });
     await terminal.startup();
-    await until(scanFinished(texts));
+    await until(deviceListed(texts));
     expect(questions).toHaveLength(1);
   });
 
-  it("says so, and does not ask, when the remembered device is not around", async () => {
-    const { terminal, questions, texts } = await setup({
+  it("does not ask, and keeps scanning, when the remembered device is not around", async () => {
+    const { terminal, questions, texts, session } = await setup({
       answer: true,
       remembered: { id: "elsewhere", name: "DashIO_gone", deviceId: "X" },
     });
     await terminal.startup();
-    await until(() => texts("info").some((t) => t.includes("DashIO_gone, was not found")));
+    await until(deviceListed(texts)); // the scan list is shown
     expect(questions).toHaveLength(0);
-    expect(texts("info").join("\n")).toContain("[1] DashIO_SIM"); // the scan list is still shown
+    expect(session.scanning).toBe(true); // and the scan goes on
   });
 
   it("does nothing special when nothing is remembered", async () => {
     const { terminal, questions, texts, session } = await setup({ answer: true, remembered: null });
     await terminal.startup();
-    await until(scanFinished(texts));
+    await until(deviceListed(texts));
     expect(questions).toHaveLength(0);
     expect(session.state).toBe("idle");
-    expect(texts("info").join("\n")).not.toContain("was not found");
   });
 
   it("does not ask without a store, or when the host cannot ask", async () => {
     for (const options of [{ answer: true, withStore: false }, { answer: undefined }]) {
       const { terminal, questions, texts, session } = await setup(options);
       await terminal.startup();
-      await until(scanFinished(texts));
+      await until(deviceListed(texts));
       expect(questions).toHaveLength(0);
       expect(session.state).toBe("idle");
     }
@@ -151,9 +151,8 @@ describe("proposing the last device at startup", () => {
     const { terminal, questions, texts } = await setup({ answer: true });
     await terminal.startup();
     await terminal.submit("/scan");
-    await until(scanFinished(texts));
+    await until(deviceListed(texts));
     expect(questions).toHaveLength(0);
-    expect(texts("info").join("\n")).not.toContain("was not found");
   });
 
   it("reports a failed connection after the user said yes", async () => {

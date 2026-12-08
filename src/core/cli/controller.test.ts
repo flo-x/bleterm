@@ -13,7 +13,7 @@ async function setup(options: Partial<SessionOptions> = {}) {
   });
   const lines: TerminalLine[] = [];
   const host = { print: (l: TerminalLine) => lines.push(l), clear: () => (lines.length = 0), quit: () => undefined };
-  const terminal = new TerminalController(session, host, 30);
+  const terminal = new TerminalController(session, host);
   const texts = (kind: TerminalLine["kind"]) => lines.filter((l) => l.kind === kind).map((l) => l.text);
   const lastInfo = () => texts("info").slice(-1)[0];
   return { device, session, terminal, lines, texts, lastInfo };
@@ -31,7 +31,7 @@ describe("TerminalController", () => {
   it("scans, connects to a listed device and runs a command", async () => {
     const { terminal, session, texts, lines, lastInfo } = await setup();
     await terminal.submit("/scan");
-    await until(() => texts("info").some((t) => t.startsWith("Scan finished")));
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
     expect(texts("info")).toContain("[1] DashIO_SIM  -50 dBm");
 
     await terminal.submit("/connect 1");
@@ -44,13 +44,26 @@ describe("TerminalController", () => {
     expect(lines.find((l) => l.kind === "input")?.text).toBe("/scan");
   });
 
+  it("keeps scanning until the user connects", async () => {
+    const { terminal, session, texts } = await setup();
+    await terminal.submit("/scan");
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
+    await new Promise((r) => setTimeout(r, 100)); // far beyond any fixed scan time the tests used
+    expect(session.scanning).toBe(true);
+    expect(texts("info").some((t) => t.startsWith("Scan finished"))).toBe(false);
+
+    await terminal.submit("/connect 1");
+    expect(session.scanning).toBe(false);
+    expect(session.state).toBe("ready");
+  });
+
   it("shows connection details with /info", async () => {
     const { terminal, texts } = await setup();
     await terminal.submit("/info");
     expect(texts("info")).toEqual(["Not connected. Type /scan, then /connect <n>"]);
 
     await terminal.submit("/scan");
-    await until(() => texts("info").some((t) => t.startsWith("Scan finished")));
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
     await terminal.submit("/connect 1");
     await terminal.submit("sys echo hello");
     await until(() => texts("output").length > 0);
@@ -68,7 +81,7 @@ describe("TerminalController", () => {
   it("sends whatever fields /send is given, without checking their number", async () => {
     const { terminal, device, texts } = await setup();
     await terminal.submit("/scan");
-    await until(() => texts("info").some((t) => t.startsWith("Scan finished")));
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
     await terminal.submit("/connect 1");
     device.received.length = 0;
     await terminal.submit("/send TEXT");
@@ -92,7 +105,7 @@ describe("TerminalController", () => {
     expect(texts("error")).toEqual(["Not connected"]);
 
     await terminal.submit("/scan");
-    await until(() => texts("info").some((t) => t.startsWith("Scan finished")));
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
     await terminal.submit("/connect 1");
     device.received.length = 0;
     await terminal.submit('/send TEXT CMDARG "two words"');
@@ -104,7 +117,7 @@ describe("TerminalController", () => {
   it("scans automatically after /disconnect, once", async () => {
     const { terminal, session, texts } = await setup();
     await terminal.startScan();
-    await until(() => texts("info").some((t) => t.startsWith("Scan finished")));
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
     await terminal.submit("/connect 1");
     const scans = () => texts("info").filter((t) => t.startsWith("Scanning for")).length;
     const before = scans();
@@ -118,7 +131,7 @@ describe("TerminalController", () => {
   it("scans automatically when the reconnection gives up", async () => {
     const { terminal, session, device, texts } = await setup({ reconnectWindowMs: 200, reconnectRetryMs: 20 });
     await terminal.startScan();
-    await until(() => texts("info").some((t) => t.startsWith("Scan finished")));
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
     await terminal.submit("/connect 1");
     const before = texts("info").filter((t) => t.startsWith("Scanning for")).length;
     device.goOutOfRange();
@@ -130,7 +143,7 @@ describe("TerminalController", () => {
   it("does not scan again when /disconnect cancels a reconnection", async () => {
     const { terminal, device, texts } = await setup();
     await terminal.startScan();
-    await until(() => texts("info").some((t) => t.startsWith("Scan finished")));
+    await until(() => texts("info").some((t) => t.startsWith("[1] ")));
     await terminal.submit("/connect 1");
     device.goOutOfRange();
     const before = texts("info").filter((t) => t.startsWith("Scanning for")).length;

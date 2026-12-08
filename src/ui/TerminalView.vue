@@ -172,7 +172,6 @@ onMounted(() => {
   controller = new TerminalController(
     session,
     { print, clear, quit: () => void quit(), confirm, history },
-    undefined,
     props.lastDevice,
     props.storage ? new FlagStore(props.storage, RAW_TRAFFIC_KEY) : undefined,
   );

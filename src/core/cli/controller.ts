@@ -33,11 +33,9 @@ export interface TerminalHost {
   history?: Pick<History, "all" | "clear">;
 }
 
-export const SCAN_DURATION_MS = 10_000;
-
 export const APP_COMMANDS: Record<string, { usage: string; help: string }> = {
   help: { usage: "/help", help: "Show this help" },
-  scan: { usage: "/scan", help: "Scan for DashIO devices" },
+  scan: { usage: "/scan", help: "Scan for DashIO devices until you connect to one" },
   connect: { usage: "/connect [n]", help: "Connect to device n from the scan list" },
   disconnect: { usage: "/disconnect", help: "Disconnect from the device" },
   send: { usage: "/send <TYPE> [fields…]", help: 'Send a custom DashIO message with the fields you give, e.g. /send TEXT CMDLN "sys info"' },
@@ -58,11 +56,10 @@ export class TerminalController {
   private lastState: SessionState = "idle";
   /** True while /disconnect runs, which scans by itself afterwards. */
   private disconnecting = false;
-  private scanTimer: ReturnType<typeof setTimeout> | undefined;
   /** Devices already printed during the current scan. */
   private readonly listed = new Set<string>();
   private readonly offs: Array<() => void>;
-  /** The remembered device the startup scan is looking for, until it is found or the scan ends. */
+  /** The remembered device the startup scan is looking for, until it is found or the user does something else. */
   private proposeFor: LastDevice | null = null;
   /** Aborts a pending question when the controller goes away. */
   private readonly abort = new AbortController();
@@ -70,7 +67,6 @@ export class TerminalController {
   constructor(
     private readonly session: Session,
     private readonly host: TerminalHost,
-    private readonly scanDurationMs = SCAN_DURATION_MS,
     private readonly lastDevices?: LastDeviceStore,
     private readonly rawSetting?: FlagStore,
   ) {
@@ -101,7 +97,6 @@ export class TerminalController {
 
   dispose(): void {
     this.abort.abort();
-    clearTimeout(this.scanTimer);
     this.offs.forEach((off) => off());
   }
 
@@ -231,29 +226,19 @@ export class TerminalController {
   }
 
   private async connectTo(device: DeviceSeen, expectedDeviceId: string | null = null): Promise<void> {
-    clearTimeout(this.scanTimer);
+    await this.session.stopScan().catch(() => undefined); // the scan runs until a connection is made
     this.info(`Connecting to ${device.name || device.id}…`);
     await this.session.connect(device.id, expectedDeviceId);
   }
 
-  private async finishScan(): Promise<void> {
-    if (!this.session.scanning) return;
-    await this.session.stopScan().catch(() => undefined);
-    const n = this.session.devices.length;
-    this.info(n ? `Scan finished: ${n} device(s). Type /connect <n>` : "Scan finished: no DashIO devices found");
-    if (this.proposeFor) {
-      this.info(`The last device, ${this.proposeFor.name || this.proposeFor.id}, was not found`);
-      this.proposeFor = null;
-    }
-  }
-
-  /** Scans for `scanDurationMs`, listing devices as they appear; used by /scan and the automatic scans. */
+  /**
+   * Scans, listing devices as they appear; used by /scan and the automatic scans. The scan has no end
+   * of its own: it runs until a connection is started (`connectTo`).
+   */
   async startScan(): Promise<void> {
     this.listed.clear();
     await this.session.startScan();
-    this.info(`Scanning for DashIO devices for ${Math.round(this.scanDurationMs / 1000)} s…`);
-    clearTimeout(this.scanTimer);
-    this.scanTimer = setTimeout(() => void this.finishScan(), this.scanDurationMs);
+    this.info("Scanning for DashIO devices until you connect to one; type /connect <n>…");
   }
 
   /** Automatic scan: failures (e.g. Bluetooth off) are reported instead of thrown. */
